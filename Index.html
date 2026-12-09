@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Pizzeria – Cassa</title>
+<meta name="claude:search" content="App per gestire la cassa di una pizzeria: incassi in contanti, POS e scontrinati, uscite giornaliere e settimanali. Mostra un semaforo che dice se accelerare, stare attenti o frenare sulle spese. Pensata per il telefono, simile a un registro di prima nota.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f3ee;--card:#fff;--tx:#1d1b18;--mu:#7a746b;--bd:#e4ded4;--ac:#c0392b;--ok:#1e8e4e;--wa:#d99a00;--ko:#d63031;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16140f;--card:#221f19;--tx:#f3efe8;--mu:#a39b8d;--bd:#352f26;--ac:#e5584a;--ok:#3fbf78;--wa:#f0b429;--ko:#ff6b6b}}
+:root[data-theme="dark"]{--bg:#16140f;--card:#221f19;--tx:#f3efe8;--mu:#a39b8d;--bd:#352f26;--ac:#e5584a;--ok:#3fbf78;--wa:#f0b429;--ko:#ff6b6b}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:14px;max-width:560px;margin:0 auto}
+h1{font-size:20px;margin:4px 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+input,select{font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:10px;width:100%}
+label{font-size:13px;color:var(--mu);display:block;margin:8px 0 4px}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chip{border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:10px;padding:10px;font:inherit;font-size:14px}
+.chip.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.btn{width:100%;margin-top:12px;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:600}
+.verdict{border-radius:16px;padding:16px;margin-bottom:12px;color:#fff}
+.verdict.v-ok{background:var(--ok)}.verdict.v-wa{background:var(--wa);color:#1d1b18}.verdict.v-ko{background:var(--ko)}.verdict.v-na{background:var(--mu)}
+.verdict .big{font-size:26px;font-weight:800}
+.verdict p{margin:6px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.grid div{background:rgba(255,255,255,.2);border-radius:10px;padding:8px;font-size:13px}
+.grid b{display:block;font-size:16px}
+.mu{color:var(--mu);font-size:13px}
+.li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--bd);font-size:15px}
+.li button{background:none;border:0;color:var(--ko);font-size:18px}
+.pos{color:var(--ok)}.neg{color:var(--ko)}
+details summary{font-weight:600;cursor:pointer}
+.tot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.tot div{background:var(--bg);border-radius:10px;padding:8px;font-size:13px;color:var(--mu)}
+.tot b{display:block;font-size:16px;color:var(--tx)}
+</style>
+</head>
+<body>
+<h1>🍕 Cassa Pizzeria</h1>
+<div id="verdict"></div>
+
+<div class="card">
+  <label for="d" style="margin-top:0">Giorno</label>
+  <input type="date" id="d">
+  <label>Tipo di voce</label>
+  <div class="chips" id="chips"></div>
+  <label for="a">Importo (€)</label>
+  <input id="a" inputmode="decimal" placeholder="0,00">
+  <label for="n">Nota (facoltativa)</label>
+  <input id="n" placeholder="es. farina, fornitore, serata">
+  <button class="btn" id="add">Aggiungi</button>
+</div>
+
+<div class="card"><b>📊 Confronti: settimana, mese, anni</b><div id="cmp"></div></div>
+<div class="card"><b>Il giorno scelto</b><div class="tot" id="dt"></div><div id="list"></div></div>
+<div class="card"><b>Settimana giorno per giorno</b><div id="wk"></div></div>
+
+<div class="card">
+<details><summary>⚙️ Impostazioni</summary>
+  <label>Costi fissi mensili (affitto, personale, utenze…) €</label><input id="c1" inputmode="decimal">
+  <label>Margine che vuoi tenere (%)</label><input id="c2" inputmode="decimal">
+  <label>Lo scontrinato è già dentro contanti + POS?</label>
+  <select id="c3"><option value="0">No, è un incasso a parte (somma)</option><option value="1">Sì, non sommarlo</option></select>
+  <button class="btn" id="sv">Salva impostazioni</button>
+  <label style="margin-top:16px"><b>Backup dei dati</b>: copialo e incollalo in una nota, oppure incollalo qui per ripristinare</label>
+  <textarea id="bkt" rows="4" style="width:100%;font:12px monospace;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px"></textarea>
+  <div class="row" style="margin-top:8px"><button class="chip" id="bkc" style="flex:1">Copia backup</button><button class="chip" id="bkr" style="flex:1">Ripristina dal testo</button></div>
+  <div class="mu" id="bkm" style="margin-top:6px"></div>
+</details></div>
+
+<script>
+var TYPES={cash:["💶 Contanti","in"],pos:["💳 POS","in"],fisc:["🧾 Scontrinato","in"],exp_d:["🛒 Uscita","out"]};
+var S={entries:[],cfg:{fissi:3000,margine:15,incluso:0}},cur="cash";
+try{var r=localStorage.getItem("pizz");if(r)S=JSON.parse(r)}catch(e){}
+S.entries.forEach(function(e){if(e.t==="exp_w")e.t="exp_d"});
+function save(){try{localStorage.setItem("pizz",JSON.stringify(S))}catch(e){}}
+function eur(n){return n.toLocaleString("it-IT",{style:"currency",currency:"EUR"})}
+function iso(dt){var m=dt.getMonth()+1,d=dt.getDate();return dt.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(d<10?"0":"")+d}
+function pd(s){var p=s.split("-");return new Date(+p[0],+p[1]-1,+p[2])}
+function monday(s){var x=pd(s),w=(x.getDay()+6)%7;x.setDate(x.getDate()-w);return x}
+function sum(list,types){return list.filter(function(e){return types.indexOf(e.t)>-1}).reduce(function(a,e){return a+e.v},0)}
+function income(list){return sum(list,["cash","pos"])+(+S.cfg.incluso?0:sum(list,["fisc"]))}
+var dEl=document.getElementById("d");dEl.value=iso(new Date());
+var ch=document.getElementById("chips");
+Object.keys(TYPES).forEach(function(k){var b=document.createElement("button");b.className="chip"+(k===cur?" on":"");b.textContent=TYPES[k][0];b.onclick=function(){cur=k;[].forEach.call(ch.children,function(c){c.classList.remove("on")});b.classList.add("on")};ch.appendChild(b)});
+function render(){
+  var day=dEl.value,mon=monday(day),days=[];
+  for(var i=0;i<7;i++){var x=new Date(mon);x.setDate(x.getDate()+i);days.push(iso(x))}
+  var wkE=S.entries.filter(function(e){return days.indexOf(e.d)>-1});
+  var inc=income(wkE),sp=sum(wkE,["exp_d","exp_w"]),fx=(+S.cfg.fissi||0)*12/52,costi=sp+fx,mg=inc-costi,pct=inc>0?mg/inc*100:null,t=+S.cfg.margine||0;
+  var cls,big,msg;
+  if(!wkE.length){cls="v-na";big="⚪ Inizia a inserire";msg="Aggiungi incassi e uscite: ti dirò se accelerare o frenare."}
+  else if(inc<=0){cls="v-ko";big="🔴 FRENA";msg="Hai solo uscite e nessun incasso questa settimana. Blocca gli acquisti non urgenti."}
+  else if(pct>=t){cls="v-ok";big="🟢 ACCELERA";msg="Margine "+pct.toFixed(0)+"% (obiettivo "+t+"%). Puoi spingere su promozioni, scorte o acquisti utili."}
+  else if(pct>=0){var cut=costi-inc*(1-t/100);cls="v-wa";big="🟡 ATTENZIONE";msg="Sei in utile ma sotto l’obiettivo. Per arrivare al "+t+"% taglia circa "+eur(cut)+" di spese o incassa di più."}
+  else{cls="v-ko";big="🔴 FRENA";msg="Sei sotto di "+eur(-mg)+" questa settimana. Rimanda gli acquisti non urgenti e controlla gli sprechi."}
+  document.getElementById("verdict").innerHTML='<div class="verdict '+cls+'"><div class="big">'+big+'</div><p>'+msg+'</p><div class="grid"><div>Incassi settimana<b>'+eur(inc)+'</b></div><div>Spese settimana (calcolate)<b>'+eur(sp)+'</b></div><div>Quota costi fissi<b>'+eur(fx)+'</b></div><div>Margine<b>'+eur(mg)+(pct!==null?" ("+pct.toFixed(0)+"%)":"")+'</b></div></div></div>';
+  var dE=S.entries.filter(function(e){return e.d===day});
+  document.getElementById("dt").innerHTML='<div>Contanti<b>'+eur(sum(dE,["cash"]))+'</b></div><div>POS<b>'+eur(sum(dE,["pos"]))+'</b></div><div>Scontrinato<b>'+eur(sum(dE,["fisc"]))+'</b></div><div>Uscite<b>'+eur(sum(dE,["exp_d","exp_w"]))+'</b></div>';
+  var L=document.getElementById("list");L.innerHTML="";
+  if(!dE.length)L.innerHTML='<div class="mu">Nessuna voce per questo giorno.</div>';
+  dE.forEach(function(e){var o=TYPES[e.t][1]==="out",row=document.createElement("div");row.className="li";row.innerHTML='<span>'+TYPES[e.t][0]+(e.n?' <span class="mu">· '+esc(e.n)+'</span>':'')+'</span><span><b class="'+(o?"neg":"pos")+'">'+(o?"−":"+")+eur(e.v)+'</b></span>';var b=document.createElement("button");b.textContent="✕";b.setAttribute("aria-label","Elimina");b.onclick=function(){S.entries=S.entries.filter(function(x){return x.id!==e.id});save();render()};row.lastChild.appendChild(b);L.appendChild(row)});
+  var names=["Lun","Mar","Mer","Gio","Ven","Sab","Dom"],h="";
+  days.forEach(function(dd,i){var l=S.entries.filter(function(e){return e.d===dd}),a=income(l),u=sum(l,["exp_d","exp_w"]);h+='<div class="li"><span>'+names[i]+" "+dd.slice(8)+'/'+dd.slice(5,7)+'</span><span><span class="pos">'+eur(a)+'</span> · <span class="neg">'+eur(u)+'</span></span></div>'});
+  document.getElementById("wk").innerHTML=h+'<div class="mu" style="margin-top:6px">Verde = incassi · Rosso = uscite. Le uscite della settimana si sommano da sole.</div>';
+  cmp(day);
+}
+function cmp(day){
+  var p=day.split("-"),y=+p[0],md=p[1]+"-"+p[2],yrs={},MN=["gen","feb","mar","apr","mag","giu","lug","ago","set","ott","nov","dic"];
+  S.entries.forEach(function(e){yrs[e.d.slice(0,4)]=1});
+  function st(yy){var dl=S.entries.filter(function(e){return e.d===yy+"-"+md}),ml=S.entries.filter(function(e){return e.d.slice(0,4)==yy&&e.d.slice(5,7)===p[1]&&e.d.slice(8)<=p[2]});return{d:income(dl),m:income(ml)}}
+  var c=st(y),out=[],lab=MN[+p[1]-1];
+  function rng(a,b){return S.entries.filter(function(e){return e.d>=a&&e.d<=b})}
+  function blk(title,l1,l0){var a=income(l1),b=income(l0),u1=sum(l1,["exp_d"]),u0=sum(l0,["exp_d"]);
+    if(!(b>0||u0>0))return '<div class="li" style="display:block"><div class="mu">'+title+'</div><div class="mu">Nessun dato nel periodo precedente</div></div>';
+    var h='<div class="li" style="display:block"><div class="mu">'+title+'</div>';
+    if(b>0){var d=a-b,pc=d/b*100;h+='<div>Incassi: <b class="'+(d>=0?"pos":"neg")+'">'+(d>=0?"▲ ":"▼ ")+eur(Math.abs(d))+(d>=0?" in più":" in meno")+' ('+(pc>=0?"+":"")+pc.toFixed(0)+'%)</b> <span class="mu">· prima '+eur(b)+', ora '+eur(a)+'</span></div>'}
+    if(u0>0){var e=u1-u0;h+='<div>Uscite: <b class="'+(e<=0?"pos":"neg")+'">'+(e>0?"▲ ":"▼ ")+eur(Math.abs(e))+(e>0?" in più":" in meno")+'</b> <span class="mu">· prima '+eur(u0)+', ora '+eur(u1)+'</span></div>'}
+    return h+'</div>'}
+  var mon=monday(day),pm=new Date(mon);pm.setDate(pm.getDate()-7);var dw=(pd(day).getDay()+6)%7,pe=new Date(pm);pe.setDate(pe.getDate()+dw);
+  var m1s=iso(new Date(y,+p[1]-1,1)),pms=new Date(y,+p[1]-2,1),pml=new Date(y,+p[1]-1,0).getDate(),pme=new Date(pms.getFullYear(),pms.getMonth(),Math.min(+p[2],pml));
+  var prev='<div class="mu" style="margin-top:8px">Confronto con il periodo precedente, allo stesso punto</div>'+blk("Questa settimana (da lunedì a oggi) vs settimana scorsa",rng(iso(mon),day),rng(iso(pm),iso(pe)))+blk("Questo mese (dal 1 a oggi) vs mese scorso",rng(m1s,day),rng(iso(pms),iso(pme)))+'<div class="mu" style="margin-top:10px">Confronto con gli altri anni</div>';
+  Object.keys(yrs).map(Number).filter(function(k){return k!==y}).sort(function(a,b){return b-a}).forEach(function(k){
+    var o=st(k);if(!(o.d>0||o.m>0))return;
+    var name=k===y-1?"l’anno scorso":k===y+1?"l’anno prossimo":"il "+k;
+    function line(t,a,b){if(!(b>0))return"";var df=a-b,pc=df/b*100,cl=df>=0?"pos":"neg";return '<div>'+t+': <b class="'+cl+'">'+(df>=0?"▲ ":"▼ ")+eur(Math.abs(df))+(df>=0?" in più":" in meno")+' ('+(pc>=0?"+":"")+pc.toFixed(0)+'%)</b> <span class="mu">· prima '+eur(b)+'</span></div>'}
+    out.push('<div class="li" style="display:block"><div class="mu">Rispetto a '+name+' ('+k+')</div>'+(line("Oggi "+(+p[2])+" "+lab,c.d,o.d)||'<div class="mu">Nessun incasso registrato quel giorno</div>')+line("Dal 1 al "+(+p[2])+" "+lab,c.m,o.m)+'</div>')});
+  document.getElementById("cmp").innerHTML=prev+'<div class="tot"><div>Questo giorno<b>'+eur(c.d)+'</b></div><div>Mese fino a qui<b>'+eur(c.m)+'</b></div></div>'+(out.join("")||'<div class="mu">Nessun dato negli altri anni per questa data. Appena inserirai incassi di altri anni (o previsioni per l’anno prossimo) comparirà il confronto.</div>');
+}
+(function(){var ta=document.getElementById("bkt"),m=document.getElementById("bkm");
+  document.getElementById("bkc").onclick=function(){var t=JSON.stringify(S);ta.value=t;ta.select();try{navigator.clipboard.writeText(t).then(function(){m.textContent="Backup copiato. Incollalo in una nota e conservalo."},function(){m.textContent="Tieni premuto sul testo e copialo a mano."})}catch(e){m.textContent="Tieni premuto sul testo e copialo a mano."}};
+  document.getElementById("bkr").onclick=function(){try{var o=JSON.parse(ta.value);if(!o||!o.entries||!o.cfg)throw 0;S=o;save();document.getElementById("c1").value=S.cfg.fissi;document.getElementById("c2").value=S.cfg.margine;document.getElementById("c3").value=String(S.cfg.incluso);render();m.textContent="Dati ripristinati ("+S.entries.length+" voci)."}catch(e){m.textContent="Testo non valido: incolla il backup completo."}};
+})();
+function esc(s){return s.replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+document.getElementById("add").onclick=function(){
+  var v=parseFloat(document.getElementById("a").value.replace(",","."));
+  if(!(v>0)){document.getElementById("a").focus();return}
+  S.entries.push({id:Date.now()+Math.random(),d:dEl.value,t:cur,v:v,n:document.getElementById("n").value.trim()});
+  document.getElementById("a").value="";document.getElementById("n").value="";save();render()};
+dEl.onchange=render;
+document.getElementById("c1").value=S.cfg.fissi;document.getElementById("c2").value=S.cfg.margine;document.getElementById("c3").value=String(S.cfg.incluso);
+document.getElementById("sv").onclick=function(){S.cfg.fissi=parseFloat(document.getElementById("c1").value.replace(",","."))||0;S.cfg.margine=parseFloat(document.getElementById("c2").value.replace(",","."))||0;S.cfg.incluso=+document.getElementById("c3").value;save();render()};
+render();
+</script>
+</body>
+</html>
